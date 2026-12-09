@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f9fc">
+  <meta name="description" content="Compare Indonesian mortgage offers, simulate floating rates, and see your full monthly amortization.">
+  <title>Mortgage Lab | Mortgage comparison simulator</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand"><span class="brand-icon"><i class="icon house" aria-hidden="true"></i></span> Mortgage<span class="brand-accent"> Lab</span></div>
+      <button class="button button-outline export" id="export" type="button"><i class="icon download" aria-hidden="true"></i> Export CSV</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="intro">
+      <h1>Mortgage comparison</h1>
+      <p>Compare fixed and floating rate offers, see your true borrowing cost, and plan the income you’ll need.</p>
+      <a class="jump-results" href="#results">View results ↓</a>
+    </div>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Simulation inputs">
+        <section class="panel setup">
+          <div class="section-heading"><span class="heading-icon"><i class="icon sliders" aria-hidden="true"></i></span><h2>Loan setup</h2></div>
+          <div class="fields">
+            <label for="principal">Loan amount</label>
+            <div class="input-wrap"><span class="prefix">Rp</span><input id="principal" data-setting="principal" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+            <label for="term">Loan term</label>
+            <div class="input-wrap"><input id="term" data-setting="term" type="number" min="1" max="50" step="1"><span class="suffix">years</span></div>
+          </div>
+          <div class="floating-fields">
+            <h3>Floating rate assumptions</h3>
+            <p>Applies after each offer’s last fixed period.</p>
+            <div class="field-grid">
+              <div class="fields"><label for="floating">Base rate</label><div class="input-wrap"><input id="floating" data-setting="floating" type="number" min="0" max="100" step="any"><span class="suffix">%</span></div></div>
+              <div class="fields"><label for="variance">Variance</label><div class="input-wrap"><span class="prefix">±</span><input id="variance" data-setting="variance" type="number" min="0" max="100" step="any"><span class="suffix">pp</span></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel offers">
+          <div class="section-heading"><span class="heading-icon"><i class="icon layers" aria-hidden="true"></i></span><h2>Rate offers</h2><button class="button add-offer" id="add-offer" type="button"><span aria-hidden="true">+</span> Add offer</button></div>
+          <div id="offer-list"></div>
+        </section>
+      </aside>
+
+      <div class="results" id="results">
+        <nav class="tabs" role="tablist" aria-label="Mortgage results">
+          <button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="result-panel" data-tab="overview">Overview</button>
+          <button id="tab-income" type="button" role="tab" aria-selected="false" aria-controls="result-panel" data-tab="income" tabindex="-1">Yearly income</button>
+          <button id="tab-monthly" type="button" role="tab" aria-selected="false" aria-controls="result-panel" data-tab="monthly" tabindex="-1">Monthly schedule</button>
+        </nav>
+
+        <div class="scenario-bar">
+          <div><h2>Floating scenario</h2><p>Rates after the fixed period</p></div>
+          <div class="segment" id="scenario-buttons" role="group" aria-label="Select a floating rate scenario"></div>
+        </div>
+
+        <div id="validation" class="panel validation" role="status" hidden></div>
+        <div id="result-panel" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"></div>
+      </div>
+    </div>
+    <footer class="footer"><span>Mortgage Lab</span><span>Estimates use a reducing balance and exclude fees, taxes, and insurance.</span></footer>
+  </main>
+</body>
+</html>
