@@ -151,6 +151,10 @@ thead th:not(:first-child), td { text-align: right; }
 tbody tr:hover { background: #fbfaff; }
 .accent-cell, .current-scenario { color: var(--purple-dark); font-weight: 800; background: #f7f3ff; }
 thead .current-scenario { background: #efe8ff; }
+.scenario-totals { display: grid; gap: 4px; margin: 0; }
+.scenario-totals div { display: flex; justify-content: space-between; gap: 8px; }
+.scenario-totals dt { color: var(--muted); font-size: 10px; font-weight: 700; }
+.scenario-totals dd { margin: 0; }
 .table-offer { display: flex; align-items: center; gap: 8px; white-space: normal; min-width: 105px; overflow-wrap: anywhere; }
 td small, th small { display: block; color: var(--muted); font-size: 10px; font-weight: 700; margin-top: 3px; }
 

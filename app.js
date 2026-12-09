@@ -181,14 +181,22 @@ function renderOverview() {
       </div>
     </section>
     <section class="panel comparison">
-      ${sectionTitle('Compare offers', 'Lifetime interest for every floating rate scenario.')}
+      ${sectionTitle('Compare offers', 'Total interest and principal paid over the full loan term.')}
       <div class="table-scroll" role="region" aria-label="Offer comparison" tabindex="0">
         <table>
           <thead><tr><th scope="col">Offer</th><th scope="col">First payment</th>${scenarios.map(scenario => `<th scope="col" class="${selection.scenario === scenario.id ? 'current-scenario' : ''}">${scenario.label} · ${percentage(floatingRate(result.floating, result.variance, scenario))}</th>`).join('')}</tr></thead>
           <tbody>${ranked.map(offer => `<tr>
             <th scope="row"><span class="table-offer">${dot(offer.color)}${escapeHtml(offer.name)}</span>${offer.fixedYears > result.term ? '<small>Fixed periods extend past payoff</small>' : ''}</th>
             <td>${fullMoney(offer.active.months[0].payment)}</td>
-            ${scenarios.map(scenario => `<td class="${selection.scenario === scenario.id ? 'current-scenario' : ''}">${fullMoney(offer.analyses[scenario.id].interest)}</td>`).join('')}
+            ${scenarios.map(scenario => {
+              const totals = offer.analyses[scenario.id];
+              return `<td class="${selection.scenario === scenario.id ? 'current-scenario' : ''}">
+                <dl class="scenario-totals">
+                  <div><dt>Interest</dt><dd>${fullMoney(totals.interest)}</dd></div>
+                  <div><dt>Principal</dt><dd>${fullMoney(totals.principal)}</dd></div>
+                </dl>
+              </td>`;
+            }).join('')}
           </tr>`).join('')}</tbody>
         </table>
       </div>

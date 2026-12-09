@@ -58,6 +58,7 @@ export function simulate({ principal, term, floating, phases, incomeShare = 1 / 
     months,
     years,
     interest,
+    principal,
     total: principal + interest,
     peakPayment: Math.max(...years.map(year => year.peakPayment)),
   };

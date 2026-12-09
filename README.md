@@ -18,7 +18,7 @@ The site uses static HTML, CSS, and JavaScript. It needs no build step, backend,
 
 - Enter a loan amount and term, then add an offer for each quote. Name the offers and enter any fixed periods in chronological order. Remove all fixed periods to model a loan that floats from month one.
 - Enter a common base floating rate and a variance in percentage points. For example, 11% ± 2 percentage points gives 9%, 11%, and 13%. The lower scenario has a floor of 0%.
-- Use **Overview** to compare total interest and see when installments rise. The recommendation is the lowest total interest in the selected scenario. The table shows lifetime interest for all three scenarios at once.
+- Use **Overview** to compare total interest and see when installments rise. The recommendation is the lowest total interest in the selected scenario. The table shows total interest and principal paid for all three scenarios at once.
 - Use **Yearly income** to see the estimated monthly income needed in each loan year. By default, the mortgage uses at most one-third of income, so a Rp 10,000,000 installment calls for Rp 30,000,000 in monthly income. Set a custom share to reflect your budget.
 - Use **Monthly schedule** to view the annual rate, installment, interest, principal, and remaining balance for each month of a selected loan year. **Export CSV** downloads every month for every offer under the selected scenario, along with the income target.
 
