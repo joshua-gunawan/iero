@@ -1,5 +1,6 @@
 import { MAX_RATE, MAX_TERM, MAX_PRINCIPAL, scenarios, floatingRate, simulate } from './mortgage.js';
 import { mountPaymentChart } from './chart.js';
+import { banks, catalogChecked } from './banks.js';
 
 const palette = ['#704fe7', '#138876', '#b96922', '#2874c6', '#b44583', '#54671e'];
 const storageKey = 'mortgage-lab:v1';
@@ -60,15 +61,97 @@ function dot(color) {
   return `<span class="dot" style="--offer-color:${color}" aria-hidden="true"></span>`;
 }
 
+const bankSelect = document.querySelector('#bank');
+const planSelect = document.querySelector('#bank-plan');
+const planField = document.querySelector('#bank-plan-field');
+const bankPreview = document.querySelector('#bank-preview');
+const addBankPlan = document.querySelector('#add-bank-plan');
+const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+const dateLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+function presetFor(offer) {
+  const bank = banks.find(item => item.id === offer.bank);
+  const plan = bank?.plans.find(item => item.id === offer.plan);
+  return plan ? { bank, plan } : null;
+}
+
+function planPhases(plan, term) {
+  const phases = plan.phases ?? [[term, plan.fullTermRate]];
+  return phases.map(([years, rate]) => ({ years: String(years), rate: String(rate) }));
+}
+
+function describePlan(plan) {
+  if (plan.fullTermRate !== undefined) return percentage(plan.fullTermRate) + ' fixed for the full loan term';
+  return plan.phases.map(([years, rate]) => percentage(rate) + ' for ' + years + ' yr').join(' → ');
+}
+
+function publishedTerms(bank, plan) {
+  const terms = [];
+  if (plan?.min && plan.min === plan.max) {
+    terms.push('Requires a ' + plan.min + '-year loan');
+  } else {
+    if (plan?.min) terms.push('Minimum ' + plan.min + ' years');
+    if (plan?.max) terms.push('Maximum ' + plan.max + ' years');
+  }
+  if (bank.expires) terms.push((bank.deadline ?? 'Listed through') + ' ' + dateLabel.format(new Date(bank.expires)));
+  return terms.join(' · ');
+}
+
+function presetStatus(preset, term) {
+  if (!preset) return '';
+  const { bank, plan } = preset;
+  if (bank.expires && bank.expires < today) return 'Published offer has expired';
+  if (term < plan.min) return 'Published minimum is ' + plan.min + ' years';
+  if (term > plan.max) return 'Published maximum is ' + plan.max + ' years';
+  return '';
+}
+
+function sourceLink(bank) {
+  return `<a href="${escapeHtml(bank.source)}" target="_blank" rel="noopener noreferrer">Official bank source</a>`;
+}
+
+function renderBankPicker(reset = false) {
+  const bank = banks.find(item => item.id === bankSelect.value);
+  const plans = bank.expires && bank.expires < today ? [] : bank.plans;
+  if (reset) planSelect.innerHTML = plans.map(plan => `<option value="${plan.id}">${escapeHtml(plan.name)}</option>`).join('');
+  const plan = plans.find(item => item.id === planSelect.value);
+  planField.hidden = !plan;
+  addBankPlan.hidden = !plan;
+  addBankPlan.disabled = state.offers.some(offer => offer.bank === bank.id && offer.plan === plan?.id);
+  addBankPlan.textContent = addBankPlan.disabled ? 'In comparison' : 'Add to comparison';
+  const terms = publishedTerms(bank, plan);
+
+  bankPreview.innerHTML = `
+    <p class="preset-schedule">${plan ? describePlan(plan) : escapeHtml(bank.product)}</p>
+    ${terms ? `<p>${escapeHtml(terms)}</p>` : ''}
+    ${plan ? '' : '<p>No current preset. Use the rate schedule from your bank quote.</p>'}
+    ${bank.note ? `<p>${escapeHtml(bank.note)}</p>` : ''}
+    ${plan?.note ? `<p>${escapeHtml(plan.note)}</p>` : ''}
+    <p>Checked ${catalogChecked} · ${sourceLink(bank)}</p>`;
+}
+
+function renderPresetInfo({ bank, plan }) {
+  const terms = publishedTerms(bank, plan);
+  return `<div class="preset-info">
+    <p class="preset-schedule">${describePlan(plan)}</p>
+    ${terms ? `<p>${escapeHtml(terms)}</p>` : ''}
+    <p>${escapeHtml(plan.note ?? bank.note)}</p>
+    <p>${sourceLink(bank)}</p>
+    <button class="button add-phase" type="button" data-action="edit-preset">Edit as custom</button>
+  </div>`;
+}
+
 function renderOffers() {
-  offerList.innerHTML = state.offers.map((offer, index) => `
+  offerList.innerHTML = state.offers.map((offer, index) => {
+    const preset = presetFor(offer);
+    return `
     <div class="offer-card" data-offer="${offer.id}">
       <div class="offer-head">
         ${dot(palette[index % palette.length])}
-        <input class="offer-name" data-offer-name maxlength="60" value="${escapeHtml(offer.name)}" aria-label="Name of offer ${index + 1}">
+        ${preset ? `<strong class="offer-name">${escapeHtml(offer.name)}</strong>` : `<input class="offer-name" data-offer-name maxlength="60" value="${escapeHtml(offer.name)}" aria-label="Name of offer ${index + 1}">`}
         ${state.offers.length > 1 ? '<button class="icon-button" type="button" data-action="remove-offer" aria-label="Remove offer" title="Remove offer">×</button>' : ''}
       </div>
-      <div class="phase-labels" aria-hidden="true"><span>Fixed period</span><span>Annual rate</span></div>
+      ${preset ? renderPresetInfo(preset) : `<div class="phase-labels" aria-hidden="true"><span>Fixed period</span><span>Annual rate</span></div>
       ${offer.phases.map((phase, phaseIndex) => `
         <div class="phase" data-phase="${phaseIndex}">
           <div class="input-wrap"><input type="number" min="1" max="${MAX_TERM}" step="1" value="${escapeHtml(phase.years)}" data-phase-key="years" aria-label="Offer ${index + 1}, period ${phaseIndex + 1} duration"><span class="suffix">yr</span></div>
@@ -77,9 +160,9 @@ function renderOffers() {
         </div>
       `).join('')}
       ${offer.phases.length === 0 ? '<p class="floating-only">Floating from the first month.</p>' : ''}
-      <button class="button add-phase" type="button" data-action="add-phase"><span aria-hidden="true">+</span> Add fixed period</button>
-    </div>
-  `).join('');
+      <button class="button add-phase" type="button" data-action="add-phase"><span aria-hidden="true">+</span> Add fixed period</button>`}
+    </div>`;
+  }).join('');
 }
 
 function parseNumber(raw, minimum, maximum, whole = false) {
@@ -107,7 +190,9 @@ function runSimulation() {
   const offers = [];
   for (const [index, offer] of state.offers.entries()) {
     const name = offer.name.trim() || `Offer ${index + 1}`;
-    const phases = offer.phases.map(phase => ({
+    const preset = presetFor(offer);
+    const inputPhases = preset ? planPhases(preset.plan, term) : offer.phases;
+    const phases = inputPhases.map(phase => ({
       years: parseNumber(phase.years, 1, MAX_TERM, true),
       rate: parseNumber(phase.rate, 0, MAX_RATE),
     }));
@@ -119,7 +204,7 @@ function runSimulation() {
       const rate = floatingRate(floating, variance, scenario);
       return [scenario.id, simulate({ principal, term, floating: rate, phases, incomeShare })];
     }));
-    offers.push({ id: offer.id, name, color: palette[index % palette.length], fixedYears, analyses, active: analyses[selection.scenario] });
+    offers.push({ id: offer.id, name, color: palette[index % palette.length], fixedYears, status: presetStatus(preset, term), eligibility: preset?.plan.note, analyses, active: analyses[selection.scenario] });
   }
 
   return { term, offers, floating, variance };
@@ -149,26 +234,27 @@ function metric(label, value, description, icon) {
 
 function renderOverview() {
   const ranked = [...result.offers].sort((a, b) => a.active.interest - b.active.interest);
-  const best = ranked[0];
-  const runnerUp = ranked[1];
-  const difference = runnerUp?.active.interest - best.active.interest;
+  const [best, runnerUp] = ranked.filter(offer => !offer.status);
+  const difference = runnerUp && runnerUp.active.interest - best.active.interest;
   const tie = runnerUp && Math.round(runnerUp.active.interest) === Math.round(best.active.interest);
-  const headline = tie ? 'Lowest-cost offers tie' : escapeHtml(best.name);
-  const explanation = tie ? 'Two or more offers have the same total interest in this scenario.'
+  const headline = best ? (tie ? 'Lowest-cost offers tie' : escapeHtml(best.name)) : 'No offer fits the published terms';
+  const explanation = !best ? 'You can still see the simulated costs below.'
+    : tie ? 'Two or more offers have the same total interest in this scenario.'
     : runnerUp ? `Save <strong title="${fullMoney(difference)}">${compactMoney(difference)}</strong> in interest vs. ${escapeHtml(runnerUp.name)}, the next lowest-cost offer.`
-      : 'Add another offer to compare total interest.';
+      : ranked.length > 1 ? 'Some offers are outside their published term or date. You can still see their simulated costs below.'
+        : 'Add another offer to compare total interest.';
   const metricDescription = tie ? 'One of the lowest-cost offers' : 'For the lowest-cost offer';
 
   panel.innerHTML = `
     <section class="recommendation">
-      <div class="recommend-copy"><div class="recommend-label"><i class="icon sparkle" aria-hidden="true">✦</i> Lowest total cost</div><h2>${headline}</h2><p>${explanation}</p></div>
+      <div class="recommend-copy"><div class="recommend-label"><i class="icon sparkle" aria-hidden="true">✦</i> ${best ? 'Lowest total cost' : 'Offer availability'}</div><h2>${headline}</h2><p>${explanation}</p>${best?.eligibility ? `<p>${escapeHtml(best.eligibility)}</p>` : ''}</div>
       <div class="hero-art" aria-hidden="true"><div class="art-ring"></div><div class="art-bars"><span></span><span></span><span></span><span></span></div><span class="art-star">✦</span></div>
     </section>
-    <div class="metric-grid">
+    ${best ? `<div class="metric-grid">
       ${metric('Total interest', best.active.interest, metricDescription, 'percent')}
       ${metric('Total repayment', best.active.total, 'Principal and interest', 'wallet')}
       ${metric('Peak monthly payment', best.active.peakPayment, 'Highest installment over the term', 'trend')}
-    </div>
+    </div>` : ''}
     <section class="panel chart-card">
       ${sectionTitle('Monthly payment over time', 'See how installments change when fixed periods end.')}
       <div class="chart-wrap">
@@ -186,7 +272,8 @@ function renderOverview() {
         <table>
           <thead><tr><th scope="col">Offer</th><th scope="col">First payment</th>${scenarios.map(scenario => `<th scope="col" class="${selection.scenario === scenario.id ? 'current-scenario' : ''}">${scenario.label} · ${percentage(floatingRate(result.floating, result.variance, scenario))}</th>`).join('')}</tr></thead>
           <tbody>${ranked.map(offer => `<tr>
-            <th scope="row"><span class="table-offer">${dot(offer.color)}${escapeHtml(offer.name)}</span>${offer.fixedYears > result.term ? '<small>Fixed periods extend past payoff</small>' : ''}</th>
+            <th scope="row"><span class="table-offer">${dot(offer.color)}${escapeHtml(offer.name)}</span>${offer.status ? `<small class="term-warning">${escapeHtml(offer.status)} · simulation only</small>`
+              : offer.fixedYears > result.term ? '<small>Fixed periods extend past payoff</small>' : ''}${offer.eligibility ? `<small class="term-warning">${escapeHtml(offer.eligibility)}</small>` : ''}</th>
             <td>${fullMoney(offer.active.months[0].payment)}</td>
             ${scenarios.map(scenario => {
               const totals = offer.analyses[scenario.id];
@@ -211,7 +298,8 @@ function offerPicker(offer) {
 }
 
 function selectedOffer() {
-  const lowest = result.offers.reduce((best, offer) => offer.active.interest < best.active.interest ? offer : best);
+  const matching = result.offers.filter(offer => !offer.status);
+  const lowest = (matching.length ? matching : result.offers).reduce((best, offer) => offer.active.interest < best.active.interest ? offer : best);
   return result.offers.find(offer => offer.id === selection.offer) || lowest;
 }
 
@@ -343,24 +431,51 @@ offerList.addEventListener('click', event => {
   const offer = state.offers[index];
   const action = button.dataset.action;
   if (action === 'remove-offer') state.offers.splice(index, 1);
+  if (action === 'edit-preset') {
+    const { plan } = presetFor(offer);
+    offer.phases = planPhases(plan, parseNumber(state.term, 1, MAX_TERM, true) ?? Number(defaults.term));
+    delete offer.plan;
+    delete offer.bank;
+  }
   if (action === 'add-phase') offer.phases.push({ years: '1', rate: '5' });
   if (action === 'remove-phase') offer.phases.splice(Number(button.closest('[data-phase]').dataset.phase), 1);
   renderOffers();
   renderResults();
+  renderBankPicker();
+  if (action === 'edit-preset') offerList.querySelector(`[data-offer="${id}"] [data-offer-name]`).focus();
   if (action === 'remove-offer') document.querySelector('#add-offer').focus();
   if (action === 'add-phase') offerList.querySelector(`[data-offer="${id}"] [data-phase="${offer.phases.length - 1}"] input`).focus();
   if (action === 'remove-phase') offerList.querySelector(`[data-offer="${id}"] [data-action="add-phase"]`).focus();
 });
 
-document.querySelector('#add-offer').addEventListener('click', () => {
+function addOffer(details, focusSelector) {
   const id = String(nextId++);
-  state.offers.push({ id, name: 'Offer ' + id, phases: [{ years: '1', rate: '5' }] });
+  state.offers.push({ id, ...details });
   renderOffers();
+  renderBankPicker();
   renderResults();
-  const input = offerList.querySelector(`[data-offer="${id}"] [data-offer-name]`);
-  input.focus();
-  input.select();
+  const target = offerList.querySelector(`[data-offer="${id}"] ${focusSelector}`);
+  target.focus();
+  if (focusSelector === '[data-offer-name]') target.select();
+}
+
+document.querySelector('#add-offer').addEventListener('click', () => {
+  addOffer({ name: 'Offer ' + nextId, phases: [{ years: '1', rate: '5' }] }, '[data-offer-name]');
 });
+
+bankSelect.innerHTML = banks.map(bank => `<option value="${bank.id}">${escapeHtml(bank.name)}</option>`).join('');
+bankSelect.addEventListener('change', () => renderBankPicker(true));
+planSelect.addEventListener('change', () => renderBankPicker());
+addBankPlan.addEventListener('click', () => {
+  const bank = banks.find(item => item.id === bankSelect.value);
+  const plan = bank.plans.find(item => item.id === planSelect.value);
+  addOffer({ name: bank.name + ' · ' + plan.name, phases: [], bank: bank.id, plan: plan.id }, '[data-action="edit-preset"]');
+});
+document.querySelector('#add-bank-quote').addEventListener('click', () => {
+  const bank = banks.find(item => item.id === bankSelect.value);
+  addOffer({ name: bank.product + ' · Quote', phases: [{ years: '1', rate: '' }] }, '[data-phase-key="rate"]');
+});
+renderBankPicker(true);
 
 scenarioButtons.innerHTML = scenarios.map(scenario => `<button type="button" data-scenario="${scenario.id}" aria-pressed="false"></button>`).join('');
 scenarioButtons.addEventListener('click', event => {

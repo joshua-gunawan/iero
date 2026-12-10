@@ -36,7 +36,7 @@
           </div>
           <div class="floating-fields">
             <h3>Floating rate assumptions</h3>
-            <p>Applies after each offer’s last fixed period.</p>
+            <p>Shared across offers after their last fixed period.</p>
             <div class="field-grid">
               <div class="fields"><label for="floating">Base rate</label><div class="input-wrap"><input id="floating" data-setting="floating" type="number" min="0" max="100" step="any"><span class="suffix">%</span></div></div>
               <div class="fields"><label for="variance">Variance</label><div class="input-wrap"><span class="prefix">±</span><input id="variance" data-setting="variance" type="number" min="0" max="100" step="any"><span class="suffix">pp</span></div></div>
@@ -45,7 +45,19 @@
         </section>
 
         <section class="panel offers">
-          <div class="section-heading"><span class="heading-icon"><i class="icon layers" aria-hidden="true"></i></span><h2>Rate offers</h2><button class="button add-offer" id="add-offer" type="button"><span aria-hidden="true">+</span> Add offer</button></div>
+          <div class="section-heading"><span class="heading-icon"><i class="icon layers" aria-hidden="true"></i></span><h2>Rate offers</h2><button class="button add-offer" id="add-offer" type="button"><span aria-hidden="true">+</span> Custom offer</button></div>
+          <details class="bank-picker">
+            <summary>Browse bank offers</summary>
+            <div class="bank-fields">
+              <div class="picker"><label for="bank">Bank</label><select id="bank"></select></div>
+              <div class="picker" id="bank-plan-field"><label for="bank-plan">Published scheme</label><select id="bank-plan"></select></div>
+              <div id="bank-preview" class="bank-preview" aria-live="polite"></div>
+              <div class="bank-actions">
+                <button type="button" class="button add-offer" id="add-bank-plan">Add to comparison</button>
+                <button type="button" class="button bank-quote" id="add-bank-quote">Enter bank quote</button>
+              </div>
+            </div>
+          </details>
           <div id="offer-list"></div>
         </section>
       </aside>
@@ -58,7 +70,7 @@
         </nav>
 
         <div class="scenario-bar">
-          <div><h2>Floating scenario</h2><p>Rates after the fixed period</p></div>
+          <div><h2>Floating scenario</h2><p>Shared rates after the fixed period</p></div>
           <div class="segment" id="scenario-buttons" role="group" aria-label="Select a floating rate scenario"></div>
         </div>
 
